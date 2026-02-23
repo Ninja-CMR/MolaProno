@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS public.matches (
   flag_a_url TEXT,
   flag_b_url TEXT,
   venue TEXT, -- New: Stadium name
-  tv_channel TEXT -- New: Where to watch
+  tv_channel TEXT, -- New: Where to watch
+  CONSTRAINT unique_match_schedule UNIQUE (team_a, team_b, start_at)
 );
 
 -- 3. Predictions
