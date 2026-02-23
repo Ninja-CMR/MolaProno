@@ -1,10 +1,11 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { supabase } from './supabase'
 import MatchCard from './components/MatchCard.vue'
 import AuthView from './views/AuthView.vue'
 
 const session = ref(null)
+const userProfile = ref(null)
 const matches = ref([])
 const loading = ref(true)
 const selectedGroup = ref('All')
@@ -61,6 +62,22 @@ const fetchUserPredictions = async () => {
     }, {})
 }
 
+const fetchUserProfile = async () => {
+  if (!session.value) return
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', session.value.user.id)
+      .single()
+    
+    if (error) throw error
+    userProfile.value = data
+  } catch (error) {
+    console.error('Error fetching profile:', error.message)
+  }
+}
+
 const handlePrediction = async (matchId, selection) => {
   if (!session.value) return
 
@@ -89,13 +106,21 @@ const handlePrediction = async (matchId, selection) => {
 onMounted(() => {
     supabase.auth.getSession().then(({ data }) => {
         session.value = data.session
-        if (session.value) fetchMatches()
+        if (session.value) {
+          fetchMatches()
+          fetchUserProfile()
+        }
     })
 
-    supabase.auth.onAuthStateChange((_, _session) => {
+    supabase.auth.onAuthStateChange((event, _session) => {
         session.value = _session
-        if (_session) fetchMatches()
-        else matches.value = []
+        if (_session) {
+          fetchMatches()
+          fetchUserProfile()
+        } else {
+          matches.value = []
+          userProfile.value = null
+        }
     })
 })
 </script>
@@ -161,10 +186,13 @@ onMounted(() => {
         <div class="flex items-center gap-4 bg-slate-800/80 px-5 py-2 rounded-2xl border border-slate-700/50 shadow-lg">
           <div class="flex flex-col items-end">
              <span class="text-[9px] text-slate-500 uppercase font-black tracking-widest leading-none">Score total</span>
-             <span class="text-lg font-black text-sport-green leading-none mt-1">1,240 <span class="text-[10px] text-slate-400">pts</span></span>
+             <span class="text-lg font-black text-sport-green leading-none mt-1">
+                {{ userProfile?.total_points || 0 }} 
+                <span class="text-[10px] text-slate-400">pts</span>
+             </span>
           </div>
           <div class="w-10 h-10 bg-gradient-to-br from-sport-green to-emerald-700 rounded-xl flex items-center justify-center font-black text-white shadow-lg border border-white/10">
-            {{ session?.user?.email?.[0]?.toUpperCase() }}
+            {{ userProfile?.username?.[0]?.toUpperCase() || session?.user?.email?.[0]?.toUpperCase() }}
           </div>
         </div>
       </div>
@@ -228,8 +256,8 @@ onMounted(() => {
         <div class="absolute -top-1 -right-1 w-2 h-2 bg-sport-green rounded-full shadow-[0_0_10px_#10b981]"></div>
       </button>
       <button class="flex flex-col items-center gap-1 text-slate-500">
-        <span class="text-2xl opacity-50">🏆</span>
-        <span class="text-[10px] font-bold uppercase tracking-tighter">Classement</span>
+        <span class="text-2xl opacity-50 text-white">🏆</span>
+        <span class="text-[10px] font-bold uppercase tracking-tighter">{{ userProfile?.total_points || 0 }} pts</span>
       </button>
       <button class="flex flex-col items-center gap-1 text-slate-500">
         <span class="text-2xl opacity-50">👥</span>
